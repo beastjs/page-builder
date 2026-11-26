@@ -1,0 +1,12 @@
+setup
+  const links = ['About', 'Pricing', 'Privacy', 'Terms'];
+
+footer(data-section='footer' className='border-t border-current/10 px-4 py-8')
+  div(className='mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-sm sm:flex-row')
+    a(role='link' aria-disabled='true' className='font-semibold') ▲ Nova
+    nav(aria-label='Footer')
+      ul(className='flex flex-wrap justify-center gap-x-6 gap-y-2 text-current/60')
+        each link in links key link
+          li
+            a(role='link' aria-disabled='true' className='hover:text-current') #{link}
+    p(className='text-current/50') © #{new Date().getFullYear()} Nova

@@ -6,7 +6,8 @@ export const topbarTemplates: SectionTemplate[] = [
     id: 'topbar-default',
     kind: 'topbar',
     title: 'Default',
-    description: 'The standard signed-out header: brand, a few links, and a sign-in / get-started pair that collapses into a menu on phones.',
+    description:
+      'The standard signed-out header: brand, a few links, and a sign-in / get-started pair that collapses into a menu on phones.',
     wireframe: ['logo title gap xs xs xs gap ghost btn'],
     source: `import { useState } from 'octane'
 
@@ -59,7 +60,8 @@ header(data-section='topbar' className='border-b border-current/10 backdrop-blur
     id: 'topbar-app-search',
     kind: 'topbar',
     title: 'App with search',
-    description: 'A product shell: brand, a wide search field with a shortcut hint, notifications, and an account avatar.',
+    description:
+      'A product shell: brand, a wide search field with a shortcut hint, notifications, and an account avatar.',
     wireframe: ['logo line field gap dot avatar'],
     source: `header(data-section='topbar' className='border-b border-current/10')
   div(className='flex h-14 items-center gap-4 px-4')
@@ -160,11 +162,11 @@ section(data-section='topbar' className='border-b-2 border-current font-mono tex
     a(role='link' aria-disabled='true' className='flex w-full items-center px-4 py-3 font-sans text-lg font-black tracking-tighter normal-case sm:w-auto sm:border-r-2 sm:border-current') RAW/FORM
     div(className='flex flex-1 flex-wrap border-t-2 border-current sm:border-t-0')
       each link in links key link.n
-        a(role='link' aria-disabled='true' className='group flex basis-1/2 items-baseline gap-2 border-current px-4 py-3 transition-colors even:border-l-2 hover:bg-current/10 [&:nth-child(-n+2)]:border-b-2 sm:basis-auto sm:border-l-2 sm:first:border-l-0 sm:[&:nth-child(-n+2)]:border-b-0')
-          span(className='text-current/50 transition-colors group-hover:text-[var(--studio-accent)]') #{link.n}
+        a(role='link' aria-disabled='true' className='group flex basis-1/2 items-baseline gap-2 border-current px-4 py-3 transition-colors even:border-l-2 hover:bg-current/10 nth-[-n+2]:border-b-2 sm:basis-auto sm:border-l-2 sm:first:border-l-0 sm:nth-[-n+2]:border-b-0')
+          span(className='text-current/50 transition-colors group-hover:text-(--studio-accent)') #{link.n}
           span #{link.label}
     span(className='hidden items-center gap-2 border-l-2 border-current px-4 py-3 lg:flex')
-      span(className='size-2 animate-pulse rounded-full bg-[var(--studio-accent)]')
+      span(className='size-2 animate-pulse rounded-full bg-(--studio-accent)')
       span Open for commissions
 `
   },
@@ -236,11 +238,11 @@ section(data-section='topbar' className='sticky top-0 z-20 flex justify-center p
   const links = ['Tents', 'Beers', 'Timetable', 'Tickets'];
 
 section(data-section='topbar')
-  div(aria-hidden='true' className='h-3 bg-[repeating-conic-gradient(from_45deg,var(--studio-accent)_0_25%,transparent_0_50%)] bg-[size:24px_12px]')
+  div(aria-hidden='true' className='h-3 bg-[repeating-conic-gradient(from_45deg,var(--studio-accent)_0_25%,transparent_0_50%)] bg-size-[24px_12px]')
   nav(aria-label='Main' className='flex items-center justify-between gap-4 border-b-4 border-double border-current px-4 py-3 sm:px-8')
     a(role='link' aria-disabled='true' className='group flex items-end gap-2')
       span(aria-hidden='true' className='relative mb-1 h-6 w-5 rounded-b-md border-[3px] border-current transition-transform group-hover:-rotate-12')
-        span(className='absolute -top-2 -right-1 -left-1 h-2.5 rounded-full bg-[var(--studio-accent)]')
+        span(className='absolute -top-2 -right-1 -left-1 h-2.5 rounded-full bg-(--studio-accent)')
         span(className='absolute top-1 -right-2.5 h-3 w-2 rounded-r-full border-[3px] border-l-0 border-current')
       span(className='font-serif text-2xl leading-none font-black tracking-tight italic') Wiesn
       span(className='font-mono text-xs font-bold') ’26

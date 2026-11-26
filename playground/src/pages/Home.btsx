@@ -3,6 +3,7 @@ import ProjectCard from '../components/ProjectCard.btsx'
 import SectionTabs from '../components/SectionTabs.btsx'
 import Footer from '../sections/Footer.btsx'
 import Features from '../sections/Features.btsx'
+import Footer2 from '../sections/Footer2.btsx'
 
 div.home#hero
   PageTabs(items={[{"href":"#account","id":"account","label":"Accounts","shortLabel":"Account","icon":"arrow-right"},{"href":"#projects","id":"projects","label":"Projects","shortLabel":"Projects","icon":"close"},{"href":"#tab-3","id":"tab-3","label":"Kimpoi","shortLabel":"Kimpoi","icon":"menu"}]} activeId={"account"} label={"The tabs"})
@@ -30,3 +31,4 @@ div.home#hero
     span Built with Beast. Made by you.
     span A LITTLE STRUCTURE. A LOT OF POSSIBILITY.
   Footer
+  Footer2

@@ -1,11 +1,17 @@
-import { defineConfig } from 'vite'
-import { beastOctane } from 'beast-tsrx/vite'
+import { beastDevtools } from '@beastjs/devtools/vite'
 import tailwindcss from '@tailwindcss/vite'
-import { beastPageBuilder } from '../dist/vite.js'
+import { beastOctane } from 'beast-tsrx/vite'
 import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vite'
+import { beastPageBuilder } from '../dist/vite.js'
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
-  plugins: [beastOctane(), tailwindcss(), beastPageBuilder()],
-  server: { port: 5190, strictPort: true, host: '127.0.0.1' },
+  plugins: [
+    beastOctane({ octane: { profile: process.env.NODE_ENV !== 'production' } }),
+    tailwindcss(),
+    beastPageBuilder(),
+    beastDevtools()
+  ],
+  server: { port: 5190, strictPort: true, host: '127.0.0.1' }
 })
