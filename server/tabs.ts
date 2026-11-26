@@ -11,18 +11,24 @@ const property = (node: ts.ObjectLiteralExpression, name: string): ts.Expression
   return prop && (ts.isPropertyAssignment(prop) ? prop.initializer : ts.isShorthandPropertyAssignment(prop) ? prop.name : undefined)
 }
 
-/** Resolve registered page files and parent paths without executing the router. */
-export function discoverPageRoutes(source: string, file: string, files: ProjectFile[]): PageRoute[] {
+/** Resolve the app root and registered pages without executing the router. */
+export function discoverRoutes(source: string, file: string, files: ProjectFile[], root = '.'): { pageRoutes: PageRoute[]; rootComponent?: string } {
   const ast = parseTypeScript(source, file)
   const imports = new Map<string, string>()
   const factories = new Map<string, string>()
+  const elementFactories = new Set<string>()
   for (const statement of ast.statements) if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
-    if (statement.importClause?.name) imports.set(statement.importClause.name.text, statement.moduleSpecifier.text)
+    if (statement.importClause?.name && !statement.importClause.isTypeOnly) imports.set(statement.importClause.name.text, statement.moduleSpecifier.text)
+    if (statement.moduleSpecifier.text === 'octane' && statement.importClause?.namedBindings && ts.isNamedImports(statement.importClause.namedBindings)) {
+      for (const binding of statement.importClause.namedBindings.elements) {
+        if (!binding.isTypeOnly && (binding.propertyName ?? binding.name).text === 'createElement') elementFactories.add(binding.name.text)
+      }
+    }
     if (statement.moduleSpecifier.text === '@octanejs/tanstack-router' && statement.importClause?.namedBindings && ts.isNamedImports(statement.importClause.namedBindings)) {
       for (const binding of statement.importClause.namedBindings.elements) factories.set(binding.name.text, (binding.propertyName ?? binding.name).text)
     }
   }
-  const routes = new Map<string, { path: string; parent?: string; component?: ts.Expression }>()
+  const routes = new Map<string, { path: string; parent?: string; component?: ts.Expression; page: boolean; root: boolean }>()
   const aliases = new Map<string, string>()
   const declarations = new Map<string, ts.Expression>()
   const trees: ts.Expression[] = []
@@ -33,8 +39,10 @@ export function discoverPageRoutes(source: string, file: string, files: ProjectF
     if (ts.isPropertyAccessExpression(call.expression) && ts.isIdentifier(call.expression.expression) && call.expression.name.text === 'addChildren') {
       aliases.set(declaration.name.text, call.expression.expression.text); continue
     }
-    if (!ts.isIdentifier(call.expression)) continue
-    const factory = factories.get(call.expression.text)
+    const callee = call.expression
+    const factory = ts.isIdentifier(callee) ? factories.get(callee.text)
+      : ts.isCallExpression(callee) && ts.isIdentifier(callee.expression) && factories.get(callee.expression.text) === 'createRootRouteWithContext'
+        ? 'createRootRoute' : undefined
     const options = call.arguments[0]
     if (factory === 'createRouter' && options && ts.isObjectLiteralExpression(options)) {
       const tree = property(options, 'routeTree')
@@ -44,7 +52,7 @@ export function discoverPageRoutes(source: string, file: string, files: ProjectF
     const path = property(options, 'path')
     if (factory === 'createRoute' && path && !ts.isStringLiteral(path)) continue
     const parent = property(options, 'getParentRoute')
-    routes.set(declaration.name.text, { path: path && ts.isStringLiteral(path) ? path.text : '', parent: parent && ts.isArrowFunction(parent) && ts.isIdentifier(parent.body) ? parent.body.text : undefined, component: property(options, 'component') })
+    routes.set(declaration.name.text, { path: path && ts.isStringLiteral(path) ? path.text : '', parent: parent && ts.isArrowFunction(parent) && ts.isIdentifier(parent.body) ? parent.body.text : undefined, component: property(options, 'component'), page: factory === 'createRoute' && !!path, root: factory === 'createRootRoute' })
   }
   const registered = new Set<string>()
   const visited = new Set<string>()
@@ -75,6 +83,10 @@ export function discoverPageRoutes(source: string, file: string, files: ProjectF
   function componentPath(component: ts.Expression | undefined): string | undefined {
     if (!component) return
     if (ts.isIdentifier(component)) return imports.get(component.text)
+    if (ts.isArrowFunction(component) && ts.isCallExpression(component.body)) {
+      const { expression, arguments: args } = component.body
+      if (ts.isIdentifier(expression) && elementFactories.has(expression.text) && args[0] && ts.isIdentifier(args[0])) return imports.get(args[0].text)
+    }
     const paths: string[] = []
     function visit(node: ts.Node): void {
       if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) paths.push(node.arguments[0].text)
@@ -83,17 +95,25 @@ export function discoverPageRoutes(source: string, file: string, files: ProjectF
     visit(component)
     return paths.length === 1 ? paths[0] : undefined
   }
-  const result: PageRoute[] = []
+  const pageRoutes: PageRoute[] = []
+  const rootComponents = new Set<string>()
   for (const [name, route] of routes) {
     if (!registered.has(name)) continue
-    const path = routePath(name)
     const module = componentPath(route.component)
-    if (!path || /[$*?#]/.test(path) || !module?.startsWith('.')) continue
-    const pageFile = relative('.', resolve(dirname(file), module)).replaceAll('\\', '/')
-    const page = files.find(page => page.kind === 'page' && (page.path === pageFile || page.path.replace(/\.btsx$/, '') === pageFile))
-    if (page && !result.some(item => item.routePath === path && item.file === page.path)) result.push({ file: page.path, name: page.name, routePath: path })
+    if (!module?.startsWith('.')) continue
+    const pageFile = relative(root, resolve(root, dirname(file), module)).replaceAll('\\', '/')
+    const page = files.find(page => page.path === pageFile || page.path.replace(/\.btsx$/, '') === pageFile)
+    if (page && route.root) rootComponents.add(page.path)
+    if (!page || (!route.page && page.kind !== 'page')) continue
+    const path = routePath(name)
+    if (!path || /[$*?#]/.test(path)) continue
+    const nameOnRoute = path === '/' && page.name === 'App' ? 'Home' : page.name
+    if (!pageRoutes.some(item => item.routePath === path && item.file === page.path)) pageRoutes.push({ file: page.path, name: nameOnRoute, routePath: path })
   }
-  return result.sort((a, b) => a.routePath.localeCompare(b.routePath))
+  return {
+    pageRoutes: pageRoutes.sort((a, b) => a.routePath.localeCompare(b.routePath)),
+    rootComponent: rootComponents.size === 1 ? rootComponents.values().next().value : undefined
+  }
 }
 
 /** Read only literal values; never evaluate page code to populate an editor. */

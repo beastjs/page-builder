@@ -64,6 +64,10 @@ export interface ProjectScan {
   tabComponents: TabComponent[]
   tabInstances: TabInstance[]
   tailwind?: TailwindSetup
+  /** The project-relative BTSX file mounted directly or used by the registered root route. */
+  rootComponent?: string
+  /** The home component mounted directly by the Beast starter's entry point. */
+  starter?: { entry: string; page: string; routerInstalled: boolean }
 }
 
 export interface DetectedSection {
@@ -111,7 +115,7 @@ export interface DetectedCollection {
   dataSources: string[]
 }
 export interface NavigationTarget { id: string; file: string; label: string; array?: string; group?: string; itemType?: ItemType }
-export interface PageDraft { name: string; source: string; routePath?: string; navLabel?: string; navigationTarget?: string; path?: string; section?: string }
+export interface PageDraft { name: string; source: string; routePath?: string; navLabel?: string; navigationTarget?: string | null; path?: string; section?: string }
 export interface PlannedFile { path: string; action: 'create' | 'edit'; before: string | null; source: string }
 export interface PagePreview { path: string; source: string; hash: string; routePath: string; navLabel: string; files: PlannedFile[]; section?: string }
 export interface PageRoute { file: string; name: string; routePath: string }
@@ -123,6 +127,8 @@ export interface TabComponent {
   activeProp?: string
   labelProp?: string
   itemType: ItemType
+  /** The component is scaffolded in the same reviewed save as its first use. */
+  create?: true
   reason?: string
 }
 export type TabValue = string | number | boolean
@@ -131,7 +137,7 @@ export interface TabInstance { id: string; page: string; routePath: string; comp
 export interface TabsPreview { path: string; source: string; hash: string; routePath: string; files: PlannedFile[] }
 /** A catalog section without its source, for browsing. Fetch `/sections/:id` for the full template. */
 export type SectionSummary = Omit<SectionTemplate, 'source'>
-/** Install a catalog template as a component in `sectionsDir` and render it on a page. */
+/** Install a catalog template as a component in `sectionsDir` and render it in a page or the app root. */
 export interface SectionInstallDraft {
   page: string
   template: string
@@ -140,4 +146,4 @@ export interface SectionInstallDraft {
   /** Position among the page root's children; defaults to the kind's place in the page's story. */
   index?: number
 }
-export interface SectionInstallPreview { path: string; page: string; name: string; kind: SectionKindId; template: string; routePath: string; hash: string; files: PlannedFile[]; warnings: string[] }
+export interface SectionInstallPreview { path: string; page: string; name: string; kind: SectionKindId; template: string; routePath: string; hash: string; files: PlannedFile[]; warnings: string[]; root?: true }

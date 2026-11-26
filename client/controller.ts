@@ -313,7 +313,7 @@ export function createBuilderController({ host, shadow, panel, apiBase, commit }
     else if (view === 'section-success') {
       const installed = sectionPreview!
       screen = {
-        type: 'section-success', label: sectionKind(installed.kind).label, preview: installed, href: routePrefix + installed.routePath,
+        type: 'section-success', label: sectionKind(installed.kind).label, preview: installed, href: routePrefix + (installed.root ? currentPath() : installed.routePath),
         onVisit: () => { installReceipt('') },
         onAddAnother() {
           installReceipt('')
@@ -428,7 +428,7 @@ export function createBuilderController({ host, shadow, panel, apiBase, commit }
     const detected = draft.section ? report?.sections.find(section => section.file === draft.path && section.elementId === draft.section) : undefined
     const savedPage = !!draft.path && !draft.section && !!report?.files.some(file => file.path === draft.path && file.kind === 'page')
     const props: PageEditorProps = {
-      draft, pagesDir: config.pagesDir, targets: report?.navigationTargets ?? [], dark: isDark(), busy, message,
+      draft, pagesDir: config.pagesDir, targets: report?.navigationTargets ?? [], starter: report?.starter, dark: isDark(), busy, message,
       sectionTitle: detected?.marker === 'data-section' && detected.kind ? sectionKind(detected.kind).label : undefined,
       library: savedPage ? { onOpen: draft.source === currentSource ? () => openLibrary(draft.path) : undefined } : undefined,
       onDraftChange(next) {
@@ -471,10 +471,16 @@ export function createBuilderController({ host, shadow, panel, apiBase, commit }
     panel.querySelector<HTMLInputElement>('#page-name')!.focus()
   }
 
+  function sectionTargets() {
+    const root = report?.files.find(file => file.path === report?.rootComponent)
+    const pages = report?.files.filter(file => file.kind === 'page' && file.path !== root?.path) ?? []
+    return root ? [root, ...pages] : pages
+  }
+
   function openLibrary(page?: string): void {
-    const pages = report?.files.filter(file => file.kind === 'page') ?? []
+    const pages = sectionTargets()
     const routed = report?.pageRoutes.find(route => normalizePath(route.routePath) === currentPath())?.file
-    sectionPage = [page, sectionPage, routed].find(candidate => candidate && pages.some(file => file.path === candidate)) ?? pages[0]?.path ?? ''
+    sectionPage = [page, report?.rootComponent, sectionPage, routed].find(candidate => candidate && pages.some(file => file.path === candidate)) ?? pages[0]?.path ?? ''
     sectionTemplate = undefined
     sectionPreview = null
     message = ''
@@ -495,7 +501,7 @@ export function createBuilderController({ host, shadow, panel, apiBase, commit }
   }
   function libraryScreen(): BuilderScreen {
     const props: SectionLibraryProps = {
-      summaries: sectionSummaries, pages: report?.files.filter(file => file.kind === 'page') ?? [], page: sectionPage,
+      summaries: sectionSummaries, pages: sectionTargets(), rootComponent: report?.rootComponent, page: sectionPage,
       routes: Object.fromEntries((report?.pageRoutes ?? []).map(route => [route.file, route.routePath])),
       currentPage: report?.pageRoutes.find(route => normalizePath(route.routePath) === currentPath())?.file,
       pageKinds: kindsOnPage(report?.sections ?? [], sectionPage), sectionsDir: config.sectionsDir,

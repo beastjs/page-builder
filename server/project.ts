@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { lstat, mkdir, readdir, readFile, realpath, writeFile, unlink, link, rename, stat, chmod } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, posix as posixPath, relative, resolve, sep } from 'node:path'
 import { compileBeastResult, componentNameFromPath, type BeastNode } from 'beast-tsrx'
@@ -6,7 +7,7 @@ import { createOctaneCompiler } from 'octane/compiler/bundler'
 import type { BeastPageBuilderOptions, NavigationTarget, PageDraft, PagePreview, PlannedFile, ProjectFile, ProjectScan, SectionInstallDraft, SectionInstallPreview, SectionUse, TabsDraft, TabsPreview } from '../shared/types.js'
 import { addNavigation, discoverNavigation, registerRoute } from './integration.js'
 import { discoverProjectItems, type DiscoverySource } from './discovery.js'
-import { addTabs, discoverPageRoutes, discoverTabInstances } from './tabs.js'
+import { addTabs, discoverRoutes, discoverTabInstances } from './tabs.js'
 import { componentImports, discoverComponentUses, discoverSections, importedNames, literalAttr } from './sections.js'
 import { addSectionUse } from './install.js'
 import { addStudioStyles, tailwindSetup, tailwindWarnings, usesTailwind } from './styles.js'
@@ -14,6 +15,7 @@ import { BuilderError } from './errors.js'
 import { sectionTemplate } from './catalog/index.js'
 import { sectionKind } from '../shared/catalog/kinds.js'
 import { sectionKindOf } from '../shared/sections.js'
+import { discoverStarter, routerPackage, starterEntry, starterLayout, starterTabs, starterTabsSource } from './starter.js'
 
 const IGNORED = new Set(['node_modules', '.git', '.beast', 'dist', 'build', 'coverage', '.next'])
 export { BuilderError }
@@ -83,6 +85,44 @@ export class BuilderProject {
     }
   }
 
+  private async readOptional(path: string): Promise<string | undefined> {
+    const target = resolve(this.root, path)
+    await this.safe(target)
+    try { return await readFile(target, 'utf8') }
+    catch (cause) { if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause }
+  }
+
+  private hasRouterPackage(): boolean {
+    try { createRequire(resolve(this.root, 'package.json')).resolve(routerPackage); return true }
+    catch { return false }
+  }
+
+  private compileSource(path: string, source: string, componentName?: string): void {
+    const target = resolve(this.root, path)
+    try {
+      const result = compileBeastResult(source, { filename: target, componentName })
+      this.compiler ??= createOctaneCompiler({ root: this.root, environment: 'client', hmr: false, dev: true })
+      this.compiler.transform(result.code, target.replace(/\.btsx$/, '.tsrx'), { environment: 'client', dev: true })
+    } catch (cause) { throw new BuilderError(cause instanceof Error ? cause.message : String(cause), 422) }
+  }
+
+  private async newTabsComponent() {
+    const directory = resolve(this.root, 'src/components')
+    if (!this.include.some(dir => inside(resolve(this.root, dir), directory))) return
+    try { await this.safe(directory) } catch { return }
+    try { if (!(await lstat(directory)).isDirectory()) return }
+    catch (cause) { if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause }
+    for (let index = 1; index <= 100; index++) {
+      const name = index === 1 ? 'BuilderTabs' : `Builder${index}Tabs`
+      const path = `src/components/${name}.btsx`
+      try { await lstat(resolve(this.root, path)) }
+      catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return starterTabs(path, name)
+        throw cause
+      }
+    }
+  }
+
   async scan(): Promise<ProjectScan> {
     const files: ProjectFile[] = []
     const sections: ProjectScan['sections'] = []
@@ -131,6 +171,31 @@ export class BuilderProject {
       }
     }
     for (const directory of this.include) await walk(resolve(this.root, directory))
+    let starter: ProjectScan['starter']
+    let rootComponent: string | undefined
+    let pageRoutes: ProjectScan['pageRoutes'] = []
+    try {
+      const router = await this.readOptional(this.routerFile)
+      if (router !== undefined) {
+        const routes = discoverRoutes(router, this.routerFile, files, this.root)
+        pageRoutes = routes.pageRoutes
+        rootComponent = routes.rootComponent
+      } else {
+        const entry = sources.get(starterEntry)?.source
+        const mounted = entry && discoverStarter(entry)
+        if (mounted && files.some(file => file.path === mounted.page)) {
+          starter = { entry: starterEntry, page: mounted.page, routerInstalled: this.hasRouterPackage() }
+          rootComponent = mounted.page
+          pageRoutes = [{ file: mounted.page, name: 'Home', routePath: '/' }]
+        }
+      }
+    } catch (cause) { warnings.push(cause instanceof Error ? cause.message : String(cause)) }
+    for (const route of pageRoutes) {
+      const file = files.find(file => file.path === route.file)!
+      file.kind = 'page'
+      if (route.routePath === '/') file.name = route.name
+      sources.get(file.path)!.page = true
+    }
     // A section in its own component file is edited there, but belongs to the pages that render it.
     for (const section of sections) {
       const usedBy = uses.get(section.file)
@@ -141,16 +206,11 @@ export class BuilderProject {
         const file = posix(relative(this.root, resolve(this.root, this.options.navigation.file)))
         await this.safe(resolve(this.root, file))
         const source = await readFile(resolve(this.root, file), 'utf8')
-        sources.set(file, { file, source, page: false })
+        sources.set(file, { file, source, page: sources.get(file)?.page ?? false })
         navigationTargets.push(...discoverNavigation(source, file, this.options.navigation))
       } catch (cause) { warnings.push(cause instanceof Error ? cause.message : String(cause)) }
     }
     const { collections, tabComponents } = discoverProjectItems(this.root, [...sources.values()])
-    let pageRoutes: ProjectScan['pageRoutes'] = []
-    try {
-      await this.safe(resolve(this.root, this.routerFile))
-      pageRoutes = discoverPageRoutes(await readFile(resolve(this.root, this.routerFile), 'utf8'), this.routerFile, files)
-    } catch (cause) { if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') warnings.push(cause instanceof Error ? cause.message : String(cause)) }
     if (this.options.navigation) {
       navigationTargets = navigationTargets.filter(target => collections.find(collection => collection.id === target.id)?.kind !== 'tabs').map(target => ({ ...target, itemType: collections.find(collection => collection.id === target.id)?.itemType }))
     } else {
@@ -160,8 +220,12 @@ export class BuilderProject {
       const source = sources.get(page.file)?.source
       return source ? discoverTabInstances(source, page, tabComponents) : []
     })
+    if (pageRoutes.length && !tabComponents.some(component => !component.reason)) {
+      const component = await this.newTabsComponent()
+      if (component) tabComponents.unshift(component)
+    }
     const tailwind = tailwindSetup(await this.manifests(), stylesheets)
-    return { sections, collections, tabComponents, tabInstances, pageRoutes, tailwind, name: basename(this.root), files: files.sort((a, b) => a.path.localeCompare(b.path)), scannedAt: new Date().toISOString(), warnings, navigationTargets }
+    return { sections, collections, tabComponents, tabInstances, pageRoutes, tailwind, name: basename(this.root), files: files.sort((a, b) => a.path.localeCompare(b.path)), scannedAt: new Date().toISOString(), warnings, navigationTargets, ...(starter ? { starter } : {}), ...(rootComponent ? { rootComponent } : {}) }
   }
 
   async source(path: string): Promise<string> {
@@ -184,43 +248,71 @@ export class BuilderProject {
       throw new BuilderError(`${path} already exists. Choose another name.`, 409)
     } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
     const source = draft.source.replace(/\r\n/g, '\n').trimEnd() + '\n'
-    try {
-      const result = compileBeastResult(source, { filename: target, componentName: draft.name })
-      this.compiler ??= createOctaneCompiler({ root: this.root, environment: 'client', hmr: false, dev: true })
-      this.compiler.transform(result.code, target.replace(/\.btsx$/, '.tsrx'), { environment: 'client', dev: true })
-    } catch (cause) { throw new BuilderError(cause instanceof Error ? cause.message : String(cause), 422) }
+    this.compileSource(path, source, draft.name)
     const derived = draft.name.replace(/Page$/, '').replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Z])([A-Z][a-z])/g, '$1-$2').toLowerCase()
     const routePath = draft.routePath ?? '/' + (derived || 'page')
     if (typeof routePath !== 'string' || !/^\/[a-z0-9]+(?:[-/][a-z0-9]+)*$/.test(routePath) || routePath.length > 200) throw new BuilderError('Use a static URL such as /about or /company/about.')
-    const navLabel = draft.navLabel ?? draft.name.replace(/Page$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    if (typeof navLabel !== 'string' || !navLabel.trim() || navLabel.length > 100 || /[\r\n\x00-\x1f]/.test(navLabel)) throw new BuilderError('Use a navigation label between 1 and 100 characters.')
     const routerPath = posix(relative(this.root, resolve(this.root, this.routerFile)))
-    await this.safe(resolve(this.root, routerPath))
-    let routerSource: string
-    try { routerSource = await readFile(resolve(this.root, routerPath), 'utf8') }
-    catch (cause) {
-      if ((cause as NodeJS.ErrnoException).code === 'ENOENT') throw new BuilderError(`${routerPath} is missing. Set up @octanejs/tanstack-router before adding pages.`, 422)
-      throw cause
+    const routerSource = await this.readOptional(routerPath)
+    const { navigationTargets, starter } = await this.scan()
+    let routerBase = routerSource
+    let entryEdit: PlannedFile | undefined
+    let layoutFile: PlannedFile | undefined
+    let starterHome: string | undefined
+    if (routerBase === undefined) {
+      if (!starter) throw new BuilderError(`${routerPath} is missing. Set up ${routerPackage} before adding pages.`, 422)
+      if (!starter.routerInstalled) throw new BuilderError(`Run bun add ${routerPackage} in this project, then review the page again.`, 422)
+      const entry = await this.readOptional(starter.entry)
+      const app = entry && discoverStarter(entry)
+      if (!entry || !app || app.page !== starter.page) throw new BuilderError('The project entry point changed. Rescan the project.', 409)
+      for (let index = 1; index <= 100; index++) {
+        const candidate = `src/RootLayout${index === 1 ? '' : index}.btsx`
+        if (candidate === path) continue
+        try { await lstat(resolve(this.root, candidate)) }
+        catch (cause) {
+          if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause
+          await this.safe(resolve(this.root, candidate))
+          layoutFile = { path: candidate, action: 'create', before: null, source: starterLayout }
+          break
+        }
+      }
+      if (!layoutFile) throw new BuilderError('Choose a free name for the root layout before setting up routing.', 409)
+      routerBase = app.routerSource(routerPath, layoutFile.path)
+      if (!routerBase) throw new BuilderError('Automatic routing setup requires literal home props. Set up the router to preserve computed home props.', 422)
+      starterHome = await this.source(starter.page)
+      this.compileSource(starter.page, starterHome)
+      this.compileSource(layoutFile.path, layoutFile.source)
+      entryEdit = { path: starter.entry, action: 'edit', before: entry, source: app.entrySource(routerPath) }
     }
-    const routerAfter = registerRoute(routerSource, routerPath, path, draft.name, routePath)
-    const { navigationTargets } = await this.scan()
-    const navigation = draft.navigationTarget ? navigationTargets.find(target => target.id === draft.navigationTarget) : navigationTargets.length === 1 ? navigationTargets[0] : undefined
-    if (!navigation) throw new BuilderError(navigationTargets.length ? 'Choose a navigation menu for the new link.' : 'No editable navigation found. Configure navigation.file with a BTSX nav or a TypeScript menu array.', 422)
-    await this.safe(resolve(this.root, navigation.file))
-    const navSource = await readFile(resolve(this.root, navigation.file), 'utf8')
-    const navAfter = addNavigation(navSource, navigation, routePath, navLabel.trim(), this.options.navigation)
-    if (navigation.file.endsWith('.btsx')) {
-      const result = compileBeastResult(navAfter, { filename: navigation.file })
-      this.compiler!.transform(result.code, navigation.file.replace(/\.btsx$/, '.tsrx'), { environment: 'client', dev: true })
-    }
-    if (new Set([path, routerPath, navigation.file]).size !== 3) throw new BuilderError('Page, router, and navigation must use separate files.')
+    const routerAfter = registerRoute(routerBase, routerPath, path, draft.name, routePath, entryEdit !== undefined)
     const files: PlannedFile[] = [
       { path, action: 'create', before: null, source },
-      { path: routerPath, action: 'edit', before: routerSource, source: routerAfter },
-      { path: navigation.file, action: 'edit', before: navSource, source: navAfter },
+      ...(layoutFile ? [layoutFile] : []),
+      { path: routerPath, action: routerSource === undefined ? 'create' : 'edit', before: routerSource ?? null, source: routerAfter },
     ]
-    const hash = createHash('sha256').update(JSON.stringify({ routePath, navLabel: navLabel.trim(), files })).digest('hex')
-    return { path, source, hash, routePath, navLabel: navLabel.trim(), files }
+    if (entryEdit) files.push(entryEdit)
+    const selectedTarget = draft.navigationTarget
+    if (selectedTarget != null && typeof selectedTarget !== 'string') throw new BuilderError('Choose a navigation menu or create the page without a link.')
+    const navigation = typeof selectedTarget === 'string' && selectedTarget
+      ? navigationTargets.find(target => target.id === selectedTarget)
+      : selectedTarget !== null && navigationTargets.length === 1 ? navigationTargets[0] : undefined
+    if (!navigation && selectedTarget !== null && (selectedTarget || navigationTargets.length > 1)) {
+      throw new BuilderError('Choose a navigation menu for the new link or create the page without one.', 422)
+    }
+    let navLabel = ''
+    if (navigation) {
+      const label = draft.navLabel ?? draft.name.replace(/Page$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      if (typeof label !== 'string' || !label.trim() || label.length > 100 || /[\r\n\x00-\x1f]/.test(label)) throw new BuilderError('Use a navigation label between 1 and 100 characters.')
+      navLabel = label.trim()
+      const navSource = await this.readOptional(navigation.file)
+      if (navSource === undefined) throw new BuilderError('The selected navigation changed. Rescan the project.', 409)
+      const navAfter = addNavigation(navSource, navigation, routePath, navLabel, this.options.navigation)
+      if (navigation.file.endsWith('.btsx')) this.compileSource(navigation.file, navAfter)
+      files.push({ path: navigation.file, action: 'edit', before: navSource, source: navAfter })
+    }
+    if (new Set(files.map(file => file.path)).size !== files.length) throw new BuilderError('Choose navigation in a separate source file or create the page without a link.')
+    const hash = createHash('sha256').update(JSON.stringify({ routePath, navLabel, files, starterHome })).digest('hex')
+    return { path, source, hash, routePath, navLabel, files }
   }
 
   private async previewPageEdit(draft: PageDraft): Promise<PagePreview> {
@@ -326,18 +418,20 @@ export class BuilderProject {
     if (!report.pageRoutes.some(page => page.file === draft.page && page.routePath === draft.routePath)) throw new BuilderError('The selected page route changed. Rescan the project.', 409)
     const component = report.tabComponents.find(component => component.id === draft.component)
     if (!component) throw new BuilderError('The selected Tabs component changed. Rescan the project.', 409)
+    if (component.create && draft.instance !== undefined) throw new BuilderError('Choose an existing tab group to edit.', 409)
     const before = await this.source(draft.page)
     const source = addTabs(before, component, draft)
-    try {
-      const target = resolve(this.root, draft.page)
-      const result = compileBeastResult(source, { filename: target })
-      this.compiler ??= createOctaneCompiler({ root: this.root, environment: 'client', hmr: false, dev: true })
-      this.compiler.transform(result.code, target.replace(/\.btsx$/, '.tsrx'), { environment: 'client', dev: true })
-    } catch (cause) { throw new BuilderError(cause instanceof Error ? cause.message : String(cause), 422) }
-    const files: PlannedFile[] = [{ path: draft.page, action: 'edit', before, source }]
-    // Include the contract and router snapshot so changed types/routes require a fresh review.
-    const router = await readFile(resolve(this.root, this.routerFile), 'utf8')
-    const contract = await this.source(component.file)
+    const files: PlannedFile[] = []
+    if (component.create) {
+      this.compileSource(component.file, starterTabsSource)
+      files.push({ path: component.file, action: 'create', before: null, source: starterTabsSource })
+    }
+    this.compileSource(draft.page, source)
+    files.push({ path: draft.page, action: 'edit', before, source })
+    // Include the contract and route source so changed types or routes require a fresh review.
+    const router = await this.readOptional(report.starter?.entry ?? this.routerFile)
+    if (router === undefined) throw new BuilderError('The selected page route changed. Rescan the project.', 409)
+    const contract = component.create ? starterTabsSource : await this.source(component.file)
     const hash = createHash('sha256').update(JSON.stringify({ draft, files, router, contract, itemType: component.itemType })).digest('hex')
     return { path: draft.page, source, routePath: draft.routePath, files, hash }
   }
@@ -369,8 +463,9 @@ export class BuilderProject {
     if (draft.name !== undefined && (typeof draft.name !== 'string' || !/^[A-Z][A-Za-z0-9]{0,79}$/.test(draft.name))) throw new BuilderError('Use a PascalCase section name, such as Pricing.')
     if (draft.index !== undefined && typeof draft.index !== 'number') throw new BuilderError('Section position must be a number.')
     const report = await this.scan()
-    const page = report.files.find(file => file.path === draft.page && file.kind === 'page')
-    if (!page) throw new BuilderError('Choose a page from the project scan.', 403)
+    const root = report.rootComponent === draft.page
+    const page = report.files.find(file => file.path === draft.page && (root || file.kind === 'page'))
+    if (!page) throw new BuilderError('Choose a page or the app root from the project scan.', 403)
     if (page.error) throw new BuilderError(`${page.path} does not compile. Fix it before adding sections.`, 422)
     const before = await this.source(page.path)
     const document = compileBeastResult(before, { filename: resolve(this.root, page.path) }).ast
@@ -408,7 +503,7 @@ export class BuilderProject {
       const target = node.isComponent ? imports.get(node.tag) : undefined
       return target ? report.sections.find(section => section.file === target && section.kind)?.kind : undefined
     }
-    const pageSource = addSectionUse(before, document, { name, specifier, kind: template.kind, index: draft.index }, kindOf)
+    const pageSource = addSectionUse(before, document, { name, specifier, kind: template.kind, index: draft.index, root }, kindOf)
     if (Buffer.byteLength(pageSource) > 60_000) throw new BuilderError('Page source must contain between 1 and 60,000 bytes.')
     const sectionSource = template.source.trimEnd() + '\n'
     try {
@@ -434,8 +529,8 @@ export class BuilderProject {
     }
     const warnings = tailwindWarnings(tailwind)
     const routePath = report.pageRoutes.find(route => route.file === page.path)?.routePath ?? ''
-    const hash = createHash('sha256').update(JSON.stringify({ template: template.id, name, files, routePath })).digest('hex')
-    return { path, page: page.path, name, kind: template.kind, template: template.id, routePath, hash, files, warnings }
+    const hash = createHash('sha256').update(JSON.stringify({ template: template.id, name, files, routePath, root })).digest('hex')
+    return { path, page: page.path, name, kind: template.kind, template: template.id, routePath, hash, files, warnings, ...(root ? { root: true as const } : {}) }
   }
 
   async installSection(draft: SectionInstallDraft, hash: string): Promise<SectionInstallPreview> {

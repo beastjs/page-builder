@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { BuilderProject } from '../server/project.js'
-import { addTabs, discoverPageRoutes, discoverTabInstances } from '../server/tabs.js'
+import { addTabs, discoverRoutes, discoverTabInstances } from '../server/tabs.js'
 import type { TabsDraft } from '../shared/types.js'
 import { ROUTER } from './fixtures.js'
 
@@ -51,7 +51,7 @@ const unused = route({ getParentRoute: () => rootRoute, path: '/unused', compone
 const tree = rootRoute.addChildren([home, settings.addChildren([profile]), dynamic])
 export const router = createRouter({ routeTree: tree })`
   const files = ['Home', 'Profile'].map(name => ({ path: `src/pages/${name}.btsx`, name, kind: 'page' as const, lines: 1, components: [], error: null }))
-  expect(discoverPageRoutes(source, 'src/router.ts', files)).toEqual([
+  expect(discoverRoutes(source, 'src/router.ts', files).pageRoutes).toEqual([
     { file: 'src/pages/Home.btsx', name: 'Home', routePath: '/' },
     { file: 'src/pages/Profile.btsx', name: 'Profile', routePath: '/settings/profile' },
   ])

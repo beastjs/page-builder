@@ -55,11 +55,13 @@ form#builder-tabs-form.draft-body.tabs-form(ref={formRef} onSubmit={submit})
   label.field-label(for="tabs-component") Tabs component
   select#tabs-component.text-field(disabled={editing} value={values.component} onChange={selectComponent})
     each item in components key item.id
-      option(value={item.id}) #{item.name} · #{item.file}
+      option(value={item.id}) #{item.create ? `Create ${item.name}` : item.name} · #{item.file}
     empty
       option(value="") No Tabs component found
   if component
     fragment
+      if component.create
+        p.hint The review includes a new Tabs component you can reuse on other pages.
       p.hint
         | Item type:
         code #{component.itemType.name}

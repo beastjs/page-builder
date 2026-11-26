@@ -105,7 +105,7 @@ test('templates and repeated section insertion preserve styles; single and missi
   await page.getByRole('button', { name: 'Open Beast page builder', exact: true }).click()
   await expect(page.getByText('Builder ready', { exact: true })).toBeVisible()
   await create(page)
-  await expect(page.getByText('No editable menu found. Configure navigation.file for this project.', { exact: true })).toBeVisible()
+  await expect(page.getByText('The page will be available at its URL.', { exact: true })).toBeVisible()
 })
 
 test('review submits once, discards a response after further edits, retries errors, and re-reviews changed source', async ({ page }) => {

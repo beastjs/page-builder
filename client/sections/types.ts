@@ -5,6 +5,7 @@ export interface SectionLibraryProps {
   /** Null until the catalog has loaded. */
   summaries: SectionSummary[] | null
   pages: ProjectFile[]
+  rootComponent?: string
   /** Each routed page's URL; a page missing here is not rendered by any route. */
   routes: Record<string, string>
   /** The page rendered at the browser's current URL. */

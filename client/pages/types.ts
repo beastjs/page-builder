@@ -1,9 +1,10 @@
-import type { NavigationTarget, PageDraft } from '../../shared/types.js'
+import type { NavigationTarget, PageDraft, ProjectScan } from '../../shared/types.js'
 
 export interface PageEditorProps {
   draft: PageDraft
   pagesDir: string
   targets: NavigationTarget[]
+  starter?: ProjectScan['starter']
   dark: boolean
   busy: boolean
   message: string

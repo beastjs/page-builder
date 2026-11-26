@@ -27,7 +27,7 @@ const inventory: ProjectScan = {
   tabInstances: [{ id: 'existing-tabs', page: pagePath, routePath: '/', component: component.id, line: 2, draft: tabsDraft }]
 }
 const modes: { mode: ReviewMode; label: string; hint: string; tabs: boolean }[] = [
-  { mode: 'create-page', label: 'Create page', hint: 'Creates the page and updates the route and navigation together.', tabs: false },
+  { mode: 'create-page', label: 'Create page', hint: 'Saves the page and all reviewed project changes together.', tabs: false },
   { mode: 'edit-page', label: 'Save page', hint: 'Updates the existing page source.', tabs: false },
   { mode: 'add-tabs', label: 'Add Tabs', hint: 'Adds the Tabs component and its items to this page.', tabs: true },
   { mode: 'edit-tabs', label: 'Save tabs', hint: 'Updates this tab group in place.', tabs: true }

@@ -20,16 +20,16 @@ ViewHeader(title={title} subtitle={screen.preview.path} onBack={onBack} onClose=
   elseif screen.type === 'section-success'
     fragment
       span.eyebrow READY FOR WHAT’S NEXT
-      h2 #{screen.label} is on the page.
+      h2 #{screen.label} is #{screen.preview.root ? 'in the app root' : 'on the page'}.
       p
-        | #{`${screen.preview.name} is in ${screen.preview.path} and renders on ${screen.preview.page}.`}
-        if !screen.preview.routePath
+        | #{`${screen.preview.name} is in ${screen.preview.path} and renders ${screen.preview.root ? 'in' : 'on'} ${screen.preview.page}.`}
+        if !screen.preview.root && !screen.preview.routePath
           fragment
             br
             | No route renders that page yet, so the section isn’t visible.
-      if screen.preview.routePath
+      if screen.preview.root || screen.preview.routePath
         a.primary.visit(href={screen.href} onClick={screen.onVisit})
-          | Open page
+          | #{screen.preview.root ? 'Open app' : 'Open page'}
           Icon(name="arrow")
       button.secondary.add-another(type="button" onClick={screen.onAddAnother}) Add another section
   else
@@ -37,7 +37,7 @@ ViewHeader(title={title} subtitle={screen.preview.path} onBack={onBack} onClose=
       span.eyebrow READY FOR WHAT’S NEXT
       h2 #{screen.section ? `#${screen.section}` : screen.name} is #{screen.editing ? 'updated' : 'created'}.
       p
-        | #{screen.section ? 'Your section changes are saved.' : screen.editing ? 'Your page changes are saved.' : 'Your route and navigation link are ready.'}
+        | #{screen.section ? 'Your section changes are saved.' : screen.editing ? 'Your page changes are saved.' : screen.preview.navLabel ? 'Your route and navigation link are ready.' : 'Your route is ready.'}
         if screen.preview.routePath
           fragment
             br

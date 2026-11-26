@@ -32,7 +32,7 @@ function appendArray(source: string, array: ts.ArrayLiteralExpression, item: str
   return edits
 }
 
-export function registerRoute(source: string, file: string, pageFile: string, name: string, path: string): string {
+export function registerRoute(source: string, file: string, pageFile: string, name: string, path: string, preferLazyPage = false): string {
   const ast = parseTypeScript(source, file)
   const routerImport = ast.statements.find((statement): statement is ts.ImportDeclaration => ts.isImportDeclaration(statement) && literal(statement.moduleSpecifier) === '@octanejs/tanstack-router')
   const bindings = routerImport?.importClause?.namedBindings
@@ -71,7 +71,8 @@ export function registerRoute(source: string, file: string, pageFile: string, na
   const tree = trees[0]!
   let lazy = binding('lazyRouteComponent')
   // Preserve the common Beast lazyPage wrapper, which normalizes preload typing.
-  if (components.includes('lazyPage') && ast.statements.some(statement => ts.isFunctionDeclaration(statement) && statement.name?.text === 'lazyPage')) lazy = 'lazyPage'
+  if ((preferLazyPage || components.includes('lazyPage')) &&
+    ast.statements.some(statement => ts.isFunctionDeclaration(statement) && statement.name?.text === 'lazyPage')) lazy = 'lazyPage'
   const edits: Edit[] = []
   if (!lazy) {
     lazy = 'lazyRouteComponent'

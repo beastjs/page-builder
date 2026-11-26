@@ -117,6 +117,9 @@ test('menu discovery requires explicit selection when several menus are availabl
   const { root, project } = await fixture()
   await writeFile(join(root, 'src/OtherNav.btsx'), 'nav.secondary\n  a(href="/") Home\n')
   await expect(project.preview(draft)).rejects.toThrow('Choose a navigation menu')
+  const withoutMenu = await project.preview({ ...draft, navigationTarget: null })
+  expect(withoutMenu.files.map(file => file.path)).toEqual(['src/pages/PricingPage.btsx', 'src/router.ts'])
+  expect(withoutMenu.navLabel).toBe('')
   const target = (await project.scan()).navigationTargets.find(target => target.file === 'src/OtherNav.btsx')!
   const preview = await project.preview({ ...draft, navigationTarget: target.id })
   expect(preview.files[2]!.path).toBe('src/OtherNav.btsx')

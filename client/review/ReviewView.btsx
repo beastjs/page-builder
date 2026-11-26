@@ -7,17 +7,18 @@ import PlannedFile from './PlannedFile.btsx'
 
 module
   const modes = {
-    'create-page': { label: 'Create page', hint: 'Creates the page and updates the route and navigation together.' },
+    'create-page': { label: 'Create page', hint: 'Saves the page and all reviewed project changes together.' },
     'edit-page': { label: 'Save page', hint: 'Updates the existing page source.' },
     'edit-section': { label: 'Save section', hint: 'Updates the source file containing this section.' },
     'add-tabs': { label: 'Add Tabs', hint: 'Adds the Tabs component and its items to this page.' },
     'edit-tabs': { label: 'Save tabs', hint: 'Updates this tab group in place.' },
-    'add-section': { label: 'Add section', hint: 'Creates the section component and renders it on the page.' }
+    'add-section': { label: 'Add section', hint: 'Creates the section component and renders it in the selected file.' }
   } satisfies Record<ReviewMode, { label: string; hint: string }>
 
 props { mode, preview, ready = true, busy, dark, message, onSave, onBack, onClose }: ReviewViewProps
 setup
   const content = modes[mode]
+  const destination = 'root' in preview && preview.root ? 'app root' : preview.routePath
   const save = () => { if (!busy && ready) void onSave() }
 
 ViewHeader(title="One last look" subtitle={preview.path} onBack={onBack} onClose={onClose})
@@ -34,7 +35,7 @@ ViewHeader(title="One last look" subtitle={preview.path} onBack={onBack} onClose
   StatusMessage(message={message})
   p.hint #{content.hint}
 ActionFooter(
-  ~ description={`${preview.files.length} files · ${preview.routePath}`}
+  ~ description={destination ? `${preview.files.length} files · ${destination}` : `${preview.files.length} files`}
   ~ dark={dark}
   ~ action={{ type: 'button', className: 'save', label: content.label, pendingLabel: 'Saving…', pending: busy, disabled: !ready, icon: 'plus', onClick: save }}
   ~ )

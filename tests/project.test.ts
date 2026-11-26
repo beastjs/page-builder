@@ -63,6 +63,21 @@ describe('project scanning', () => {
 })
 
 describe('page creation', () => {
+  test('a direct starter mount exposes Home before router installation', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'beast-starter-'))
+    roots.push(root)
+    await mkdir(join(root, 'src'))
+    await writeFile(join(root, 'src/main.ts'), 'import { createRoot } from "octane"\nimport App from "./App.btsx"\ncreateRoot(document.body).render(App, {})\n')
+    await writeFile(join(root, 'src/App.btsx'), 'main\n  h1 Starter\n')
+    const project = new BuilderProject(root)
+    const scan = await project.scan()
+    expect(scan.files[0]).toMatchObject({ path: 'src/App.btsx', name: 'Home', kind: 'page' })
+    expect(scan.pageRoutes).toEqual([{ file: 'src/App.btsx', name: 'Home', routePath: '/' }])
+    expect(scan.tabComponents[0]).toMatchObject({ file: 'src/components/BuilderTabs.btsx', create: true })
+    await expect(project.preview({ name: 'AboutPage', source: templates.blank })).rejects.toThrow('bun add @octanejs/tanstack-router')
+    await expect(readFile(join(root, 'src/router.ts'))).rejects.toThrow()
+  })
+
   test('validates both starter templates and creates the exact reviewed source', async () => {
     const { root, project } = await fixture()
     for (const [key, source] of Object.entries(templates)) {
@@ -169,6 +184,25 @@ describe('page editing', () => {
 })
 
 describe('section installs', () => {
+  test('imports a shared section into the registered app root and leaves the route page alone', async () => {
+    const { project, root } = await fixture()
+    const app = 'import { Outlet } from "@octanejs/tanstack-router"\n\nOutlet\n'
+    await writeFile(join(root, 'src/App.btsx'), app)
+    const home = await readFile(join(root, 'src/pages/HomePage.btsx'), 'utf8')
+    const scan = await project.scan()
+    expect(scan.rootComponent).toBe('src/App.btsx')
+    expect(scan.files.find(file => file.path === scan.rootComponent)?.kind).toBe('component')
+    const draft = { page: 'src/App.btsx', template: 'topbar-default' }
+    const preview = await project.previewSection(draft)
+    expect(preview.root).toBe(true)
+    expect(preview.files.map(file => file.path)).toEqual(['src/sections/Topbar.btsx', 'src/App.btsx'])
+    expect(preview.files[1]?.source).toBe(`import { Outlet } from "@octanejs/tanstack-router"\nimport Topbar from './sections/Topbar.btsx'\n\nTopbar\nOutlet\n`)
+    await project.installSection(draft, preview.hash)
+    expect(await readFile(join(root, 'src/pages/HomePage.btsx'), 'utf8')).toBe(home)
+    expect((await project.scan()).sections.find(section => section.file === preview.path)?.usedBy).toEqual([{ file: draft.page, line: 4 }])
+    await expect(project.previewSection({ ...draft, page: 'src/components/Card.btsx' })).rejects.toThrow('the app root')
+  })
+
   test('installs a catalog section as a component, renders it on the page, and links it in the next scan', async () => {
     const { project, root } = await fixture()
     const draft = { page: 'src/pages/HomePage.btsx', template: 'stats-row' }

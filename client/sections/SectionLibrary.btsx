@@ -40,23 +40,26 @@ component SectionCard
       | #{pending ? 'Checking…' : onPage ? 'Add another' : 'Add'}
       Icon(name="plus")
 
-props { summaries, pages, routes, currentPage, page, pageKinds, sectionsDir, query, openKind, pending, dark, message, onPageChange, onQueryChange, onOpenKind, onInstall, onBack, onClose }: SectionLibraryProps
+props { summaries, pages, rootComponent, routes, currentPage, page, pageKinds, sectionsDir, query, openKind, pending, dark, message, onPageChange, onQueryChange, onOpenKind, onInstall, onBack, onClose }: SectionLibraryProps
 setup
   const catalog = summaries ?? []
   const results = query.trim() ? searchSummaries(catalog, query) : []
   const of = (kind: string) => catalog.filter(summary => summary.kind === kind)
   const disabled = !page || pending !== undefined
-  const pageLabel = (path: string, name: string) => `${name} · ${routes[path] ?? 'no route'}${path === currentPage ? ' · this page' : ''}`
+  const pageLabel = (path: string, name: string) => path === rootComponent ? `${name} · app root` : `${name} · ${routes[path] ?? 'no route'}${path === currentPage ? ' · this page' : ''}`
   const chosen = pages.find(item => item.path === page)
+  const onTarget = page === rootComponent ? 'On app root' : 'On page'
 
 ViewHeader(title="Section library" subtitle={page ? `Adds to ${page}` : 'Choose a page to add sections to'} onBack={onBack} onClose={onClose})
 .draft-body.library-body
-  label.field-label(for="section-page") Add to page
+  label.field-label(for="section-page") #{rootComponent ? 'Add to' : 'Add to page'}
   select#section-page.text-field(value={page} disabled={!pages.length} onChange={(event) => onPageChange(event.currentTarget.value)})
     each item in pages key item.path
       option(value={item.path}) #{pageLabel(item.path, item.name)}
   if !pages.length
     p.hint No pages found. Create a page first, then add sections to it.
+  elseif rootComponent && chosen?.path === rootComponent
+    p.hint Sections added here render in the app root.
   elseif chosen && routes[chosen.path] === undefined
     p.hint.unrouted(role="note") #{chosen.name} isn’t rendered by any route, so sections added here won’t be visible until a route uses it.
   elseif chosen && chosen.path !== currentPage
@@ -88,7 +91,7 @@ ViewHeader(title="Section library" subtitle={page ? `Adds to ${page}` : 'Choose 
                 span #{kind.label}
                 span.muted #{kind.summary}
               if pageKinds.includes(kind.id)
-                span.on-page(title="On this page") On page
+                span.on-page #{onTarget}
               span.library-count #{of(kind.id).length}
             if openKind === kind.id
               .section-cards
