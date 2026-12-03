@@ -632,6 +632,7 @@ test('BTSX palette wraps keyboard selection, handles empty results, and adds sec
   await page.getByRole('button', { name: 'Back to builder' }).click()
   await search.fill('')
   await page.getByRole('button', { name: 'Sections', exact: true }).click()
+  await page.getByRole('tab', { name: 'Create', exact: true }).click()
   await search.fill('Sidebar')
   await search.press('Enter')
   const source = await page.getByLabel('BTSX page source', { exact: true }).inputValue()

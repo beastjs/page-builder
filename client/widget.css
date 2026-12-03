@@ -503,6 +503,25 @@ kbd {
 .tab:hover {
   color: var(--text);
 }
+.subtabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 10px 23px 0;
+}
+.subtab {
+  padding: 5px 12px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.subtab:hover {
+  color: var(--text);
+}
+.subtab[aria-selected='true'] {
+  background: var(--soft);
+  color: var(--text);
+}
 .ready-status {
   /* Results finish at 48ms + 120ms stagger + 260ms duration. */
   --ready-delay: 440ms;

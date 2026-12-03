@@ -1,7 +1,7 @@
 import type { DetectedCollection, DetectedSection, ProjectFile, ProjectScan, TabInstance } from '../../shared/types.js'
 import { sectionKey, sectionKindOf } from '../../shared/sections.js'
 import { sectionKind } from '../../shared/catalog/kinds.js'
-import type { PaletteAction, PaletteTab } from './types.js'
+import type { PaletteAction, PaletteTab, SectionTab } from './types.js'
 
 interface PaletteHandlers {
   createPage: () => void
@@ -19,6 +19,7 @@ interface PaletteHandlers {
 interface PaletteOptions {
   report: ProjectScan | null
   tab: PaletteTab
+  sectionTab?: SectionTab
   query: string
   launcherHidden: boolean
   shortcut: string
@@ -42,7 +43,7 @@ function sectionDetail(section: DetectedSection): string {
   return `${marker} · ${section.file}:${section.line}${pages}`
 }
 
-export function paletteActions({ report, tab, query, launcherHidden, shortcut, sections, handlers }: PaletteOptions): PaletteAction[] {
+export function paletteActions({ report, tab, sectionTab = 'Edit', query, launcherHidden, shortcut, sections, handlers }: PaletteOptions): PaletteAction[] {
   const needle = query.toLowerCase()
   const builtins: PaletteAction[] = [
     {
@@ -147,5 +148,8 @@ export function paletteActions({ report, tab, query, launcherHidden, shortcut, s
         group: collection.kind === 'tabs' ? 'Tabs' : 'Navigation',
         run: () => handlers.openCollection(collection)
       }))
-  ].filter((action) => `${action.name} ${action.detail}`.toLowerCase().includes(needle))
+  ].filter((action) =>
+    (tab !== 'Sections' || action.group === (sectionTab === 'Edit' ? 'Existing sections' : 'Create sections')) &&
+    `${action.name} ${action.detail}`.toLowerCase().includes(needle)
+  )
 }

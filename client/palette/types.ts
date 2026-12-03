@@ -1,5 +1,7 @@
 export const paletteTabs = ['All', 'Pages', 'Components', 'Sections', 'Navs', 'Tabs'] as const
 export type PaletteTab = (typeof paletteTabs)[number]
+export const sectionTabs = ['Edit', 'Create'] as const
+export type SectionTab = (typeof sectionTabs)[number]
 
 export interface PaletteAction {
   id: string
@@ -13,6 +15,7 @@ export interface PaletteAction {
 export interface PaletteProps {
   actions: PaletteAction[]
   tab: PaletteTab
+  sectionTab: SectionTab
   query: string
   selected: number
   dark: boolean
@@ -20,6 +23,7 @@ export interface PaletteProps {
   message: string
   onQueryChange: (query: string) => void
   onTabChange: (tab: PaletteTab) => void
+  onSectionTabChange: (tab: SectionTab) => void
   onSelect: (index: number) => void
   onCreate: VoidFunction
   onClose: VoidFunction

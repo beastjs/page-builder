@@ -21,7 +21,7 @@ import type { ReviewViewProps } from './review/types.js'
 import type { PageEditorProps } from './pages/types.js'
 import { insertSection } from './pages/model.js'
 import { paletteActions } from './palette/actions.js'
-import type { PaletteProps, PaletteTab } from './palette/types.js'
+import type { PaletteProps, PaletteTab, SectionTab } from './palette/types.js'
 import { newTab, tabKey } from './tabs/model.js'
 import type { TabsEditorProps } from './tabs/types.js'
 import type { SectionLibraryProps } from './sections/types.js'
@@ -62,6 +62,7 @@ export function createBuilderController({ host, shadow, panel, apiBase, commit }
   }
   const atView = (expected: BuilderView) => view === expected
   let tab: PaletteTab = 'All'
+  let sectionTab: SectionTab = 'Edit'
   let query = ''
   let selected = 0
   let controller: AbortController | null = null
@@ -581,7 +582,7 @@ export function createBuilderController({ host, shadow, panel, apiBase, commit }
 
   function paletteScreen(): BuilderScreen {
     const actions = paletteActions({
-      report, tab, query, launcherHidden: !preferences.launcher(config), shortcut: shortcutLabel(), sections: sectionLibrary,
+      report, tab, sectionTab, query, launcherHidden: !preferences.launcher(config), shortcut: shortcutLabel(), sections: sectionLibrary,
       handlers: {
         createPage() {
           createPage()
@@ -613,7 +614,7 @@ export function createBuilderController({ host, shadow, panel, apiBase, commit }
     selected = Math.min(selected, Math.max(0, actions.length - 1))
     const errors = report?.files.filter((file) => file.error).length ?? 0
     const props: PaletteProps = {
-      actions, tab, query, selected, dark: isDark(), projectName: report?.name ?? 'initializing',
+      actions, tab, sectionTab, query, selected, dark: isDark(), projectName: report?.name ?? 'initializing',
       message: message || report?.warnings.join(' · ') ||
         (errors ? `${errors} file${errors === 1 ? '' : 's'} with compiler errors. Open the source to inspect.` : ''),
       onQueryChange(next) {
@@ -630,6 +631,12 @@ export function createBuilderController({ host, shadow, panel, apiBase, commit }
       },
       onSelect(index) {
         selected = index
+        render()
+      },
+      onSectionTabChange(next) {
+        if (sectionTab === next) return
+        sectionTab = next
+        selected = 0
         render()
       },
       onCreate: createPage,

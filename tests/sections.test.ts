@@ -106,18 +106,24 @@ test('palette offers every detected match for editing and creates only missing s
       editSection: (section: ProjectScan['sections'][number]) => { runs.push(section.id) }, addSection: (snippet: string) => { runs.push(snippet) } }
   }
   const actions = paletteActions(options)
+  const createActions = paletteActions({ ...options, sectionTab: 'Create' })
   expect(actions.filter(action => action.group === 'Existing sections').map(action => action.name)).toEqual(['Edit Topbar', 'Edit Topbar', 'Edit Partners marquee', 'Edit custom-section', 'Edit Stats', 'Edit FAQ'])
   expect(actions.find(action => action.id === 'section:edit:five')?.detail).toBe('data-section=stats · sections/Stats.btsx:1 · on Home.btsx')
-  expect(actions.filter(action => action.group === 'Create sections').map(action => action.name)).toEqual(['Browse the section library', 'Create Sidebar', 'Create Hero', 'Create Footer'])
+  expect(actions.every(action => action.group === 'Existing sections')).toBe(true)
+  expect(createActions.every(action => action.group === 'Create sections')).toBe(true)
+  expect(createActions.map(action => action.name)).toEqual(['Browse the section library', 'Create Sidebar', 'Create Hero', 'Create Footer'])
   actions[1]!.run()
-  actions.find(action => action.name === 'Create Sidebar')!.run()
-  actions.find(action => action.id === 'action:section-library')!.run()
+  createActions.find(action => action.name === 'Create Sidebar')!.run()
+  createActions.find(action => action.id === 'action:section-library')!.run()
   expect(runs).toEqual(['two', sectionLibrary.Sidebar!, 'library'])
   expect(paletteActions({ ...options, query: '#topbar' })).toHaveLength(2)
   expect(paletteActions({ ...options, query: 'Create Topbar' })).toEqual([])
+  expect(paletteActions({ ...options, sectionTab: 'Create', query: 'Sidebar' }).map(action => action.name)).toEqual(['Create Sidebar'])
   expect(paletteActions({ ...options, tab: 'All' }).some(action => action.name === 'Edit Topbar')).toBe(true)
   expect(paletteActions({ ...options, tab: 'Components' })).toEqual([])
-  expect(paletteActions({ ...options, report: null }).filter(action => action.group === 'Create sections')).toHaveLength(7)
+  expect(paletteActions({ ...options, tab: 'All', sectionTab: 'Create' }).some(action => action.name === 'Edit Topbar')).toBe(true)
+  expect(paletteActions({ ...options, report: null })).toEqual([])
+  expect(paletteActions({ ...options, sectionTab: 'Create', report: null })).toHaveLength(7)
 })
 
 test('section templates provide matching IDs for the next project scan', () => {

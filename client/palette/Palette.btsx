@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef } from 'octane'
+import { useId, useLayoutEffect, useRef } from 'octane'
 import type { PaletteProps } from './types.js'
-import { paletteTabs } from './types.js'
+import { paletteTabs, sectionTabs } from './types.js'
+import SubTabs from '../ui/SubTabs.btsx'
 import Icon from '../ui/Icon.btsx'
 import ThemeToggle from '../ui/ThemeToggle.btsx'
 import StatusMessage from '../ui/StatusMessage.btsx'
@@ -8,8 +9,12 @@ import ReadyStatus from './ReadyStatus.btsx'
 import { observeScrollFades } from '../browser/scroll.js'
 import { observeResultHover } from '../browser/hover.js'
 
-props { actions, tab, query, selected, dark, projectName, message, onQueryChange, onTabChange, onSelect, onCreate, onClose }: PaletteProps
+props { actions, tab, sectionTab, query, selected, dark, projectName, message, onQueryChange, onTabChange, onSectionTabChange, onSelect, onCreate, onClose }: PaletteProps
 setup
+  const sectionPanelId = useId()
+  const changeSectionTab = (next: string) => {
+    if (next === 'Edit' || next === 'Create') onSectionTabChange(next)
+  }
   const searchRef = useRef<HTMLInputElement | null>(null)
   const resultsRef = useRef<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
@@ -49,7 +54,8 @@ setup
       element.classList.add('builder-enter')
       element.style.setProperty('--enter-delay', `${48 + Math.min(index, 5) * 24}ms`)
     })
-  }, [tab])
+    results.scrollTop = 0
+  }, [tab, sectionTab])
 
 header.searchbar
   Icon(name="search")
@@ -69,7 +75,9 @@ nav.tabs(aria-label="Filter builder results")
   each name in paletteTabs key name
     button.tab(type="button" className={tab === name ? 'active' : ''} aria-pressed={tab === name} onClick={() => onTabChange(name)}) #{name}
   ReadyStatus
-.results(ref={resultsRef} onKeyDown={keydown})
+if tab === 'Sections'
+  SubTabs(items={sectionTabs} value={sectionTab} label="Section actions" panelId={sectionPanelId} onValueChange={changeSectionTab})
+.results(ref={resultsRef} onKeyDown={keydown} id={sectionPanelId} role={tab === 'Sections' ? 'tabpanel' : undefined} aria-labelledby={tab === 'Sections' ? `${sectionPanelId}-${sectionTab}` : undefined} tabIndex={tab === 'Sections' ? 0 : undefined})
   each action, index in actions key action.id
     fragment
       if index === 0 || actions[index - 1]?.group !== action.group
@@ -90,10 +98,16 @@ nav.tabs(aria-label="Filter builder results")
     .empty-state
       Icon(name="search")
       h3 #{query ? 'Nothing here just yet' : 'A clean slate'}
-      p #{query ? 'Try another name, or create something new.' : `No ${tab.toLowerCase()} found in this project.`}
-      button.secondary.empty-create(type="button" onClick={onCreate})
-        | Create a page
-        Icon(name="plus")
+      p #{query ? 'Try another name, or create something new.' : tab === 'Sections' && sectionTab === 'Edit' ? 'No existing sections to edit. Choose Create to add one.' : `No ${tab.toLowerCase()} found in this project.`}
+      if tab === 'Sections'
+        if sectionTab === 'Edit'
+          button.secondary.empty-create(type="button" onClick={() => onSectionTabChange('Create')})
+            | Create a section
+            Icon(name="plus")
+      else
+        button.secondary.empty-create(type="button" onClick={onCreate})
+          | Create a page
+          Icon(name="plus")
   .result-hover(aria-hidden={true})
 StatusMessage(message={message})
 footer.footer
