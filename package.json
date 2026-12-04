@@ -49,10 +49,10 @@
     "catalog:check": "bun scripts/sync-catalog.ts --check"
   },
   "dependencies": {
-    "@tsrx/oxc": "0.20.0",
-    "beast-tsrx": "0.13.8",
+    "@tsrx/oxc": "0.24.0",
+    "beast-tsrx": "0.29.0",
     "clsx": "^2.1.1",
-    "octane": "0.13.8",
+    "octane": "0.29.0",
     "tailwind-merge": "^3.7.0",
     "typescript": "^5.9.3"
   },
@@ -73,15 +73,15 @@
     }
   },
   "devDependencies": {
-    "@beastjs/devtools": "^0.1.23",
-    "@octanejs/tanstack-form": "0.0.61",
-    "@octanejs/tanstack-router": "0.2.10",
+    "@beastjs/devtools": "^0.2.0",
+    "@octanejs/tanstack-form": "0.0.77",
+    "@octanejs/tanstack-router": "0.3.15",
     "@playwright/test": "^1.64.1",
     "@rsbuild/core": "^2.2.13",
     "@rspack/core": "^2.2.9",
     "@rspack/dev-server": "^2.2.1",
     "@tailwindcss/vite": "^4.3.3",
-    "@tsrx/typescript-plugin": "0.6.3",
+    "@tsrx/typescript-plugin": "0.7.22",
     "@types/bun": "^1.4.3",
     "@types/node": "^26.6.5",
     "esbuild": "^0.28.2",

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Upgrade the Beast compiler and Octane runtime to 0.29.0, with compatible TSRX tooling, TanStack bindings, and playground Devtools.
 - Add a section library: 83 Design Studio sections across 14 kinds, browsable by page story stage with wireframe thumbnails and search. Installing one creates a component in the new `sectionsDir` option (default beside `pagesDir`), imports it into the chosen page, and renders it in story order, through the usual review, stale-source checks, and rollback. Success survives the reload Vite triggers after saving.
 - Detect studio sections by `data-section` and link section components to the pages that render them. Section kinds are the shared identity, so inline `#partners-marquee` and `data-section='partners'` are one kind; studio section edits are titled by kind.
 - Detect Tailwind CSS v4 setup and warn in review when it is missing. The first install adds the sections' base styles, animations, and theme variables to the Tailwind stylesheet once.
