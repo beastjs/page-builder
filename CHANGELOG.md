@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-07
+
 - Upgrade the Beast compiler and Octane runtime to 0.29.0, with compatible TSRX tooling, TanStack bindings, and playground Devtools.
 - Add a section library: 83 Design Studio sections across 14 kinds, browsable by page story stage with wireframe thumbnails and search. Installing one creates a component in the new `sectionsDir` option (default beside `pagesDir`), imports it into the chosen page, and renders it in story order, through the usual review, stale-source checks, and rollback. Success survives the reload Vite triggers after saving.
 - Detect studio sections by `data-section` and link section components to the pages that render them. Section kinds are the shared identity, so inline `#partners-marquee` and `data-section='partners'` are one kind; studio section edits are titled by kind.
@@ -10,6 +12,7 @@
 - `catalog:sync` and `catalog:check` scripts keep the catalog and base styles in step with play.
 - Installing into a page with no markup yet creates a `main` root for the section instead of refusing.
 - The library's page picker shows each page's route, marks the page at the current URL, and warns when no route renders the chosen page; the success screen says so too.
+- Recognize the Home component in a stock Beast starter. Edit it, install sections, or add reusable Tabs, then scaffold the router and root layout when creating the first additional page.
 - Browser-test fixtures copy sections installed into the playground, so playground pages that import them still load.
 - Tailwind detection reads `package.json` from the bundler root upward to the repository or workspace root, so a Vite root below its package (like the playground) is detected correctly.
 - The playground and its browser-test server use Tailwind CSS v4 through `@tailwindcss/vite`, without Preflight.

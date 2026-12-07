@@ -7,7 +7,8 @@ const collection = (kind: 'navigation' | 'tabs'): DetectedCollection => ({
   itemType: { name: 'Item', origin: 'inferred', fields: [] }, items: [], bindings: [], consumers: [], dataSources: []
 })
 const inventory: ProjectScan = {
-  name: 'Hover fixture', scannedAt: '', warnings: [], navigationTargets: [], sections: [], pageRoutes: [], tabComponents: [], tabInstances: [],
+  name: 'Hover fixture', scannedAt: '', warnings: [], navigationTargets: [], pageRoutes: [], tabComponents: [], tabInstances: [],
+  sections: [{ id: 'src/pages/Home.btsx:1:hero', elementId: 'hero', file: 'src/pages/Home.btsx', line: 1 }],
   collections: [collection('navigation'), collection('tabs')],
   files: [
     { path: 'src/pages/Home.btsx', name: 'Home', kind: 'page', lines: 2, components: [], error: null },
